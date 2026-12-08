@@ -11,29 +11,42 @@ services:
       POSTGRES_PASSWORD: postiz-local-pwd
       POSTGRES_USER: postiz-local
       POSTGRES_DB: postiz-db-local
-      TEMPORAL_ADDRESS: "temporal:7233"
+      TEMPORAL_ADDRESS: 'temporal:7233'
     volumes:
       - postgres-volume:/var/lib/postgresql/data
     ports:
-      - 5432:5432
+      - '127.0.0.1:5432:5432'
     networks:
       - postiz-network
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postiz-local -d postiz-db-local']
+      interval: 5s
+      timeout: 3s
+      retries: 10
   postiz-redis:
     # ref: https://hub.docker.com/_/redis
     image: redis:7-alpine # 7.4.0
     container_name: postiz-redis
     restart: always
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-volume:/data
     ports:
-      - 6379:6379
+      - '127.0.0.1:6379:6379'
     networks:
       - postiz-network
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
   postiz-pg-admin:
     # ref: https://hub.docker.com/r/dpage/pgadmin4/tags
     image: dpage/pgadmin4:latest
     container_name: postiz-pg-admin
     restart: always
     ports:
-      - 8085:80
+      - '127.0.0.1:8085:80'
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
@@ -46,7 +59,7 @@ services:
     links:
       - postiz-redis
     ports:
-      - '5540:5540'
+      - '127.0.0.1:5540:5540'
     volumes:
       - redisinsight:/data
     networks:
@@ -69,7 +82,7 @@ services:
     expose:
       - 9200
     volumes:
-      - /var/lib/elasticsearch/data
+      - temporal-elasticsearch-volume:/usr/share/elasticsearch/data
 
   temporal-postgresql:
     container_name: temporal-postgresql
@@ -82,16 +95,23 @@ services:
     expose:
       - 5432
     volumes:
-      - /var/lib/postgresql/data
+      - temporal-postgresql-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U temporal']
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   temporal:
     container_name: temporal
     ports:
-      - "7233:7233"
+      - '127.0.0.1:7233:7233'
     image: temporalio/auto-setup:1.28.1
     depends_on:
-      - temporal-postgresql
-      - temporal-elasticsearch
+      temporal-postgresql:
+        condition: service_healthy
+      temporal-elasticsearch:
+        condition: service_started
     environment:
       - DB=postgres12
       - DB_PORT=5432
@@ -128,15 +148,21 @@ services:
     image: temporalio/ui:2.34.0
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
-      - TEMPORAL_CORS_ORIGINS=http://127.0.0.1:3000
+      - TEMPORAL_CORS_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
     networks:
       - temporal-network
     ports:
-      - "8080:8080"
+      - '127.0.0.1:8080:8080'
 
 volumes:
   redisinsight:
   postgres-volume:
+    external: false
+  redis-volume:
+    external: false
+  temporal-postgresql-volume:
+    external: false
+  temporal-elasticsearch-volume:
     external: false
 
 networks:
