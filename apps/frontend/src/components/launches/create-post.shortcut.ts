@@ -4,11 +4,13 @@ export const getCreatePostShortcut = (platform: string) => {
   const isMac = /^Mac/i.test(platform);
 
   return {
-    label: `${isMac ? 'Cmd' : 'Ctrl'} + ${key}`,
+    label: `${isMac ? 'Option' : 'Alt'} + Shift + ${key}`,
     matches: (event: KeyboardEvent) =>
-      event.key.toUpperCase() === key &&
-      (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-      !event.shiftKey &&
-      !event.altKey,
+      // Option can change the character reported by event.key on macOS.
+      (event.code === 'KeyN' || (!event.code && event.key.toUpperCase() === key)) &&
+      event.altKey &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey,
   };
 };
