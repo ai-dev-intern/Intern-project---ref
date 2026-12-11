@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
@@ -7,8 +7,9 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { SetSelectionModal } from '@gitroom/frontend/components/launches/calendar';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
+import { getCreatePostShortcut } from './create-post.shortcut';
 
-export const NewPost = () => {
+export const NewPost = ({ enableShortcut = false }: { enableShortcut?: boolean }) => {
   const fetch = useFetch();
   const modal = useModals();
   const { integrations, reloadCalendarView, sets } = useCalendar();
@@ -74,6 +75,32 @@ export const NewPost = () => {
       title: ``,
     });
   }, [integrations, sets]);
+
+  useEffect(() => {
+    if (!enableShortcut) return;
+
+    const shortcut = getCreatePostShortcut(navigator.platform);
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        !shortcut.matches(event) ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest('input, textarea, select')))
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      void createAPost();
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [createAPost, enableShortcut]);
+
   return (
     <button
       onClick={createAPost}
